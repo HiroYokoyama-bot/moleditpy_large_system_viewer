@@ -106,8 +106,10 @@ def cell_box(mol):
     Reads the ``moleditpy_cell`` record (written by the MD System Builder
     and the result analyzers): a JSON object whose "lattice" holds the
     three cell vectors in Angstrom. As with the file formats, the box is
-    drawn from the coordinate origin, so the record's origin is not
-    applied.
+    drawn from the coordinate origin, so a record whose cell starts
+    elsewhere (a non-zero "origin", as the MD System Builder writes for
+    padded solvation boxes) is ignored rather than drawn in the wrong
+    place.
     """
     if np is None or mol is None or not mol.HasProp("moleditpy_cell"):
         return None
@@ -115,11 +117,18 @@ def cell_box(mol):
         record = json.loads(mol.GetProp("moleditpy_cell"))
         lattice = np.asarray(record["lattice"], dtype=np.float64)
         pbc = record.get("pbc") or [True, True, True]
+        origin = np.asarray(record.get("origin") or [0.0, 0.0, 0.0], dtype=np.float64)
     except (ValueError, KeyError, TypeError):
         return None
     if lattice.shape != (3, 3) or not np.all(np.isfinite(lattice)):
         return None
-    if not any(pbc) or abs(np.linalg.det(lattice)) < 1e-6:
+    if origin.shape != (3,) or not np.all(np.isfinite(origin)):
+        return None
+    if np.any(np.abs(origin) > 1e-6):
+        return None
+    if not isinstance(pbc, (list, tuple)) or not any(pbc):
+        return None
+    if abs(np.linalg.det(lattice)) < 1e-6:
         return None
     return lattice
 

@@ -53,6 +53,15 @@ def test_cell_box_rejects_a_malformed_record():
 
 def test_cell_box_rejects_a_non_periodic_record():
     assert cell_box(_mol(_record(pbc=[False, False, False]))) is None
+    assert cell_box(_mol(_record(pbc="yes"))) is None
+
+
+def test_cell_box_rejects_a_shifted_origin():
+    # Boxes are drawn from the coordinate origin; a record whose cell
+    # starts elsewhere (the MD System Builder's padded solvation boxes)
+    # would be drawn in the wrong place, so it is ignored.
+    assert cell_box(_mol(_record(origin=[-24.8, -24.9, -24.5]))) is None
+    assert cell_box(_mol(_record(origin=[1.0, 0.0, 0.0]))) is None
 
 
 def test_adopted_molecule_carries_its_cell_as_the_session_box():
