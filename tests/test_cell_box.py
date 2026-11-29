@@ -10,7 +10,8 @@ Chem = pytest.importorskip("rdkit.Chem")
 
 from large_system_viewer import controller as ctl
 from large_system_viewer import settings
-from large_system_viewer.system import cell_box
+from large_system_viewer.render import cell_corners
+from large_system_viewer.system import cell_box, cell_origin
 
 LATTICE = [[10.0, 0.0, 0.0], [0.0, 11.0, 0.0], [0.0, 0.0, 12.0]]
 
@@ -56,12 +57,34 @@ def test_cell_box_rejects_a_non_periodic_record():
     assert cell_box(_mol(_record(pbc="yes"))) is None
 
 
-def test_cell_box_rejects_a_shifted_origin():
-    # Boxes are drawn from the coordinate origin; a record whose cell
-    # starts elsewhere (the MD System Builder's padded solvation boxes)
-    # would be drawn in the wrong place, so it is ignored.
-    assert cell_box(_mol(_record(origin=[-24.8, -24.9, -24.5]))) is None
-    assert cell_box(_mol(_record(origin=[1.0, 0.0, 0.0]))) is None
+def test_cell_box_accepts_a_shifted_origin_and_reports_it():
+    # The MD System Builder's padded solvation boxes start away from the
+    # coordinate origin; the cell is kept and the origin reported so the
+    # box can be drawn where it belongs.
+    mol = _mol(_record(origin=[-24.8, -24.9, -24.5]))
+    assert np.allclose(cell_box(mol), np.array(LATTICE))
+    assert np.allclose(cell_origin(mol), [-24.8, -24.9, -24.5])
+
+
+def test_cell_origin_defaults_to_zero():
+    assert np.allclose(cell_origin(_mol(_record())), [0.0, 0.0, 0.0])
+    record = json.loads(_record())
+    del record["origin"]
+    assert np.allclose(cell_origin(_mol(json.dumps(record))), [0.0, 0.0, 0.0])
+    assert cell_origin(_mol()) is None
+
+
+def test_cell_box_rejects_a_malformed_origin():
+    assert cell_box(_mol(_record(origin=[1.0, 2.0]))) is None
+    assert cell_box(_mol(_record(origin=[float("inf"), 0.0, 0.0]))) is None
+    assert cell_origin(_mol(_record(origin=[1.0, 2.0]))) is None
+
+
+def test_cell_corners_start_at_the_origin():
+    corners = cell_corners(LATTICE, origin=[10.0, 20.0, 30.0])
+    assert np.allclose(corners.min(axis=0), [10.0, 20.0, 30.0])
+    assert np.allclose(corners.max(axis=0), [20.0, 31.0, 42.0])
+    assert np.allclose(cell_corners(LATTICE).min(axis=0), [0.0, 0.0, 0.0])
 
 
 def test_adopted_molecule_carries_its_cell_as_the_session_box():
@@ -82,3 +105,15 @@ def test_adopted_molecule_without_a_cell_has_no_box():
     control._adopt_molecule(_mol())
     assert control.session is not None
     assert control.session.box() is None
+    assert control.session.origin() is None
+
+
+def test_adopted_session_carries_the_origin():
+    context = SimpleNamespace(
+        get_main_window=lambda: object(), show_status_message=lambda *a: None
+    )
+    control = ctl.Controller(context, values=dict(settings.DEFAULTS))
+    control._adopt_molecule(_mol(_record(origin=[-24.8, -24.9, -24.5])))
+    assert control.session is not None
+    assert np.allclose(control.session.box(), np.array(LATTICE))
+    assert np.allclose(control.session.origin(), [-24.8, -24.9, -24.5])

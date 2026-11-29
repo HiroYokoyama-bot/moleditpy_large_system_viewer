@@ -100,16 +100,14 @@ def from_rdkit(mol):
     return system, frames
 
 
-def cell_box(mol):
-    """The molecule's periodic cell as a 3x3 box, or None.
+def _cell_record(mol):
+    """(lattice, origin) from the molecule's ``moleditpy_cell`` record, or None.
 
-    Reads the ``moleditpy_cell`` record (written by the MD System Builder
-    and the result analyzers): a JSON object whose "lattice" holds the
-    three cell vectors in Angstrom. As with the file formats, the box is
-    drawn from the coordinate origin, so a record whose cell starts
-    elsewhere (a non-zero "origin", as the MD System Builder writes for
-    padded solvation boxes) is ignored rather than drawn in the wrong
-    place.
+    The record is written by the MD System Builder and the result
+    analyzers: a JSON object whose "lattice" holds the three cell
+    vectors in Angstrom and whose "origin" is the corner the cell
+    starts from — the MD System Builder shifts it for padded solvation
+    boxes. A missing origin means the coordinate origin.
     """
     if np is None or mol is None or not mol.HasProp("moleditpy_cell"):
         return None
@@ -124,13 +122,23 @@ def cell_box(mol):
         return None
     if origin.shape != (3,) or not np.all(np.isfinite(origin)):
         return None
-    if np.any(np.abs(origin) > 1e-6):
-        return None
     if not isinstance(pbc, (list, tuple)) or not any(pbc):
         return None
     if abs(np.linalg.det(lattice)) < 1e-6:
         return None
-    return lattice
+    return lattice, origin
+
+
+def cell_box(mol):
+    """The molecule's periodic cell as a 3x3 box, or None."""
+    record = _cell_record(mol)
+    return None if record is None else record[0]
+
+
+def cell_origin(mol):
+    """The corner the molecule's periodic cell starts from, or None."""
+    record = _cell_record(mol)
+    return None if record is None else record[1]
 
 
 def to_rdkit(system, positions):

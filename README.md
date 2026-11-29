@@ -40,8 +40,8 @@ Repo: [https://github.com/HiroYokoyama/moleditpy_large_system_viewer](https://gi
 - **Periodic box**: GRO box lines (triclinic included), PDB `CRYST1`, extended-XYZ
   `Lattice=` cells and the `moleditpy_cell` property other plugins set on a molecule
   are drawn and can be switched off; colour and line width are settings. A
-  `moleditpy_cell` record whose cell does not start at the coordinate origin is
-  ignored, as boxes are drawn from the origin.
+  `moleditpy_cell` record's origin is honoured, so a cell that does not start
+  at the coordinate origin is drawn where it belongs.
 - **MoleditPy appearance**: radii, bond colour, CPK colours, lighting and background follow
   MoleditPy's 3D settings, or the plugin's own values when you turn that off.
 - **Works with the CIF Viewer**: CIF supercells above the threshold are offered the Fast style
