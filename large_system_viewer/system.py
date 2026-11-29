@@ -1,5 +1,6 @@
 """System: the topology shared by every frame of a structure or trajectory."""
 
+import json
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -97,6 +98,30 @@ def from_rdkit(mol):
     else:
         frames = np.zeros((1, n, 3), dtype=np.float32)
     return system, frames
+
+
+def cell_box(mol):
+    """The molecule's periodic cell as a 3x3 box, or None.
+
+    Reads the ``moleditpy_cell`` record (written by the MD System Builder
+    and the result analyzers): a JSON object whose "lattice" holds the
+    three cell vectors in Angstrom. As with the file formats, the box is
+    drawn from the coordinate origin, so the record's origin is not
+    applied.
+    """
+    if np is None or mol is None or not mol.HasProp("moleditpy_cell"):
+        return None
+    try:
+        record = json.loads(mol.GetProp("moleditpy_cell"))
+        lattice = np.asarray(record["lattice"], dtype=np.float64)
+        pbc = record.get("pbc") or [True, True, True]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if lattice.shape != (3, 3) or not np.all(np.isfinite(lattice)):
+        return None
+    if not any(pbc) or abs(np.linalg.det(lattice)) < 1e-6:
+        return None
+    return lattice
 
 
 def to_rdkit(system, positions):

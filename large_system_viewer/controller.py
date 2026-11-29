@@ -207,12 +207,15 @@ class Controller:
 
     def _adopt_molecule(self, mol):
         """Start a conformer session for a molecule that did not come from a file."""
-        from .system import from_rdkit
+        from .system import cell_box, from_rdkit
 
         system, frames = from_rdkit(mol)
         self._close_session()
         self.session = Session(
-            system, formats.ArrayFrames(frames), MODE_CONFORMERS, mol=mol
+            system,
+            formats.ArrayFrames(frames, default_box=cell_box(mol)),
+            MODE_CONFORMERS,
+            mol=mol,
         )
 
     def _render(self, positions, box, reset_camera):
